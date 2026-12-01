@@ -1,7 +1,7 @@
 #!/bin/bash
 # =====================================================================
 # 02_cdc_user.sh
-# Runs automatically once 01_schema.sql on the first container start.
+# Runs automatically after 01_schema.sql on the first container start.
 # Creates a least-privilege user for Debezium and the logical replication slot. 
 # Written as a shell script so credentials are read from environment variables instead of being hardcoded in SQL.
 # =====================================================================
