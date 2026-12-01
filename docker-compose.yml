@@ -1,7 +1,11 @@
 # =====================================================================
-# docker-compose.yml
+# Local CDC source stack
+#   postgres : source database with logical replication enabled
+#   debezium : Debezium Server, streams changes to Azure Event Hubs
+# Credentials are read from the .env file and the Codespaces secrets
 # =====================================================================
 services:
+
   postgres:
     image: postgres:16
     container_name: cdc-postgres
@@ -9,29 +13,48 @@ services:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_DB: ${POSTGRES_DB}
+      # Used by 02_cdc_user.sh to create the least-privilege CDC user
       CDC_USER: ${CDC_USER}
       CDC_PASSWORD: ${CDC_PASSWORD}
-    # postgresql.conf settings
     command:
       - postgres
       - -c
-      - wal_level=logical            # logical decoding of the WAL
+      - wal_level=logical             # Required for logical replication (CDC)
       - -c
-      - max_replication_slots=4      # Maximum number of replication slots
+      - max_replication_slots=4       # Upper limit of replication slots
       - -c
-      - max_wal_senders=4            # Maximum concurrent replication connections
+      - max_wal_senders=4             # Upper limit of WAL streaming connections
       - -c
-      - max_slot_wal_keep_size=1GB   # Caps WAL retained by an inactive slot to protect disk space
+      - max_slot_wal_keep_size=1GB    # Caps WAL retained by an inactive slot
     ports:
       - "5432:5432"
     volumes:
-      - ./postgres/init:/docker-entrypoint-initdb.d:ro   #first start
-      - pgdata:/var/lib/postgresql/data                  # same data across restarts
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro   # Init scripts (first start only)
+      - pgdata:/var/lib/postgresql/data                  # Persistent database files
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 10
 
+  debezium:
+    image: quay.io/debezium/server:2.7.3.Final
+    container_name: cdc-debezium
+    depends_on:
+      postgres:
+        condition: service_healthy    # Start only after PostgreSQL is ready
+    environment:
+      # Referenced as ${...} placeholders in application.properties
+      CDC_USER: ${CDC_USER}
+      CDC_PASSWORD: ${CDC_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      # Send-only Event Hubs connection string (Codespaces secret)
+      EH_SEND_CONN_STR: ${EH_SEND_CONN_STR}
+    volumes:
+      - ./debezium:/debezium/config:ro    # application.properties
+      - dbzdata:/debezium/data            # Offsets (last processed LSN)
+    restart: unless-stopped
+
 volumes:
   pgdata:
+  dbzdata:
