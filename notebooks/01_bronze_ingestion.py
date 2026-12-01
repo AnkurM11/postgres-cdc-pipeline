@@ -5,7 +5,7 @@
 
 # COMMAND ----------
 import os
-os.environ["EH_LISTEN_CONN_STR"] = "kindly paste endpoint eventhub"
+os.environ["EH_LISTEN_CONN_STR"] = "event-hubs-listen-connection-string"
 
 from pyspark.sql import functions as F
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, LongType
