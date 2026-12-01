@@ -1,0 +1,37 @@
+# =====================================================================
+# docker-compose.yml
+# =====================================================================
+services:
+  postgres:
+    image: postgres:16
+    container_name: cdc-postgres
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+      CDC_USER: ${CDC_USER}
+      CDC_PASSWORD: ${CDC_PASSWORD}
+    # postgresql.conf settings
+    command:
+      - postgres
+      - -c
+      - wal_level=logical            # logical decoding of the WAL
+      - -c
+      - max_replication_slots=4      # Maximum number of replication slots
+      - -c
+      - max_wal_senders=4            # Maximum concurrent replication connections
+      - -c
+      - max_slot_wal_keep_size=1GB   # Caps WAL retained by an inactive slot to protect disk space
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./postgres/init:/docker-entrypoint-initdb.d:ro   #first start
+      - pgdata:/var/lib/postgresql/data                  # same data across restarts
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:

@@ -1,0 +1,8 @@
+# Environment files containing credentials
+.env
+
+# Python bytecode cache
+__pycache__/
+
+# Jupyter notebook autosave checkpoints
+.ipynb_checkpoints/
